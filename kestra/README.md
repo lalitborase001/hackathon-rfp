@@ -1,18 +1,29 @@
-# Kestra local demo
+# Kestra Local Setup
 
-1. Start Kestra (from repo root):
+1. Start Kestra from the repository root:
+   ```bash
    docker compose -f kestra/docker-compose.yml up -d
+   ```
 
-2. Open Kestra UI:
+2. Open the Kestra UI:
    http://localhost:8080
 
-3. Add your AI provider API key as a secret in Kestra:
-   - Key name: OPENAI_API_KEY (or whichever provider you configured)
-   - In Docker demo you can set secrets in the UI or mount config.
+3. (Optional, for `rfp_summarize_and_decide.yml`) Add your Groq API key as a Kestra secret:
+   - Key name: `GROQ_API_KEY`
+   - Kestra connects to Groq via its OpenAI-compatible endpoint (`https://api.groq.com/openai/v1`).
 
-4. Upload the flow YAML:
-   - In Kestra UI -> Flows -> Create -> Paste YAML from kestra/flows/rfp_summarize_and_decide.yml
+4. Create/import the flows from `kestra/flows/`:
+   - `rfp_kestra_orchestration.yml` — Calls `/rfp/full-run`, logs metrics, and evaluates GO/NO-GO budget logic.
+   - `rfp_summarize_and_decide.yml` — Calls `/rfp/full-run` and runs an AI Agent (Groq) to summarize and decide GO/NO-GO.
+   - `sales_agent.yaml`, `technical_agent.yaml`, `pricing_agent.yaml`, `main_agent.yaml` — Individual agent flows.
+   - `hello_world.yaml` — Basic connectivity/smoke test flow.
 
-5. Run the flow (click Execute). Ensure backend is running at http://host.docker.internal:8000
+5. Ensure the FastAPI backend is running locally on port `8000`:
+   ```bash
+   uvicorn main:app --host 0.0.0.0 --port 8000 --reload
+   ```
+   Use `http://host.docker.internal:8000` as `backend_url` (default).
 
-6. Inspect the agent output (summary + decision) in the execution logs.
+6. Execute the flow in Kestra UI and inspect outputs/decisions in the Execution Logs tab.
+
+> Note: `kestra/docker-compose.yml` uses `repository.type: memory` for lightweight local demos, so flows and execution logs reset when the container restarts.

@@ -1,1 +1,17 @@
-# Placeholder yaml file for technical_agent
+id: technical_agent
+namespace: hackathon.ai
+
+inputs:
+  - id: backend_url
+    type: STRING
+    defaults: "http://host.docker.internal:8000"
+
+tasks:
+  - id: run_technical_agent
+    type: io.kestra.plugin.core.http.Request
+    uri: "{{ inputs.backend_url }}/technical/run"
+    method: GET
+
+  - id: log_technical_matches
+    type: io.kestra.plugin.core.log.Log
+    message: "{{ outputs.run_technical_agent.body }}"

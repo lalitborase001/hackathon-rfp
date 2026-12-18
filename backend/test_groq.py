@@ -1,31 +1,35 @@
 import os
+from pathlib import Path
+
 from dotenv import load_dotenv
 from groq import Groq
 
-# 1) Load variables from .env
-load_dotenv()
+# Load variables from project root .env and backend/.env
+backend_dir = Path(__file__).resolve().parent
+project_root = backend_dir.parent
+load_dotenv(project_root / ".env", override=False)
+load_dotenv(backend_dir / ".env", override=False)
 
-api_key = os.getenv("GROQ_API_KEY")
-if not api_key:
-    raise RuntimeError("GROQ_API_KEY is missing in .env")
 
-# 2) Create Groq client
-client = Groq(api_key=api_key)
+def main() -> None:
+    api_key = os.getenv("GROQ_API_KEY", "").strip()
+    if not api_key:
+        raise RuntimeError(
+            "GROQ_API_KEY is missing. Copy .env.example to .env and set GROQ_API_KEY before running this test."
+        )
 
-# 3) Send a simple test request
-chat_completion = client.chat.completions.create(
-    model="llama-3.3-70b-versatile",  # one of Groq's models
-    messages=[
-        {
-            "role": "system",
-            "content": "You are a helpful assistant."
-        },
-        {
-            "role": "user",
-            "content": "Say exactly this line: Groq is working for my Asian Paints RFP hackathon."
-        },
-    ],
-)
+    model = os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile").strip() or "llama-3.3-70b-versatile"
+    client = Groq(api_key=api_key)
 
-# 4) Print the reply
-print(chat_completion.choices[0].message.content)
+    chat_completion = client.chat.completions.create(
+        model=model,
+        messages=[
+            {"role": "system", "content": "You are a helpful assistant."},
+            {"role": "user", "content": "Say exactly this line: Groq is working for the RFP hackathon."},
+        ],
+    )
+    print(chat_completion.choices[0].message.content)
+
+
+if __name__ == "__main__":
+    main()

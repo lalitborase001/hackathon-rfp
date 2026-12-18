@@ -5,27 +5,41 @@ inputs:
   - id: backend_url
     type: STRING
     defaults: "http://host.docker.internal:8000"
+  - id: max_budget
+    type: FLOAT
+    defaults: 1500000.0
+  - id: rfp_file
+    type: STRING
+    required: false
+    description: "Optional RFP filename in data/rfps (e.g. rfp1.txt). Leave empty to auto-select the most urgent RFP."
 
 tasks:
-  # 1️⃣ Fetch AI Agent Output
+  # 1) Fetch consolidated multi-agent output from FastAPI backend
   - id: fetch_rfp_analysis
     type: io.kestra.plugin.core.http.Request
-    uri: "{{ inputs.backend_url }}/rfp/full-run"
+    uri: "{{ inputs.backend_url }}/rfp/full-run{% if inputs.rfp_file is defined and inputs.rfp_file != '' %}?rfp_file={{ inputs.rfp_file }}{% endif %}"
     method: GET
 
-  # 2️⃣ Log backend response
+  # 2) Log full backend response and extracted key metrics
   - id: log_response
     type: io.kestra.plugin.core.log.Log
     message: |
-      Backend Response:
+      Selected RFP: {{ outputs.fetch_rfp_analysis.body | jq('.sales_summary.rfp_id') | first }} - {{ outputs.fetch_rfp_analysis.body | jq('.sales_summary.title') | first }}
+      Due Date: {{ outputs.fetch_rfp_analysis.body | jq('.sales_summary.due_date') | first }}
+      LLM Used: {{ outputs.fetch_rfp_analysis.body | jq('.sales_summary.llm_used') | first }}
+      Grand Total: {{ outputs.fetch_rfp_analysis.body | jq('.pricing.grand_total') | first }} {{ outputs.fetch_rfp_analysis.body | jq('.pricing.currency') | first }}
+      Full Response:
       {{ outputs.fetch_rfp_analysis.body }}
 
-  - id: final_decision_log
-    type: io.kestra.plugin.core.log.Log
-    message: |
-      FINAL DECISION LOGIC:
-      Total Cost = {{ outputs.fetch_rfp_analysis.body | jq('.pricing.grand_total') }}
-
-      If Total Cost < 1500000 → GO
-      Else → NO-GO
-
+  # 3) Automated GO / NO-GO decision based on budget threshold
+  - id: evaluate_budget_decision
+    type: io.kestra.plugin.core.flow.If
+    condition: "{{ (outputs.fetch_rfp_analysis.body | jq('.pricing.grand_total') | first) <= inputs.max_budget }}"
+    then:
+      - id: log_go
+        type: io.kestra.plugin.core.log.Log
+        message: "DECISION: GO (Total cost {{ outputs.fetch_rfp_analysis.body | jq('.pricing.grand_total') | first }} <= budget {{ inputs.max_budget }})"
+    else:
+      - id: log_no_go
+        type: io.kestra.plugin.core.log.Log
+        message: "DECISION: NO-GO (Total cost {{ outputs.fetch_rfp_analysis.body | jq('.pricing.grand_total') | first }} > budget {{ inputs.max_budget }})"

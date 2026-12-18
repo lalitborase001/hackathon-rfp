@@ -1,135 +1,136 @@
 # Agentic AI RFP Automation Platform
 
-An Agentic AI system that automates RFP (Request for Proposal) analysis, technical matching, pricing estimation, and response orchestration using multiple collaborating AI agents.
-
-This project was built for a hackathon and demonstrates real-world multi-agent AI workflows using sponsored tools.
+An Agentic AI system that automates RFP (Request for Proposal) analysis, deadline prioritization, technical OEM SKU matching, evaluation, and pricing estimation using collaborating agents.
 
 ---
 
-## 🚀 Problem Statement
+## Architecture Overview
 
-Organizations receive multiple RFPs regularly.  
-Manually reviewing, prioritizing, matching products, and estimating pricing is time-consuming and error-prone.
-
----
-
-## ✅ Solution Overview
-
-We built an **Agentic AI workflow** where multiple AI agents collaborate autonomously:
-
-- Identify urgent RFPs
-- Understand technical scope
-- Match OEM SKUs
-- Estimate pricing
-- Produce a consolidated response
-
----
-
-## 🧠 Agentic AI Architecture
-
-**Agents involved:**
-
-### 1. Main Agent (Orchestrator)
-- Starts and ends the workflow
-- Coordinates all agents
-- Consolidates final response
-
-### 2. Sales Agent
-- Scans multiple RFP files
-- Extracts due dates
-- Selects the most urgent RFP
-- Summarizes business context
-
-### 3. Technical Agent
-- Extracts scope of supply
-- Matches specs with OEM SKUs
-- Calculates spec match percentage
-- Recommends best products
-
-### 4. Pricing Agent
-- Uses dummy pricing tables
-- Calculates material and testing cost
-- Produces total cost per RFP item
+```text
+Next.js Frontend (Vercel / localhost:3000)
+        │
+        ▼
+FastAPI Backend (localhost:8000) — Main Agent Orchestrator
+  ├── Sales Agent      (deadline extraction, prioritization, Groq LLM summary / fallback)
+  ├── Technical Agent  (regex-aware spec extraction & OEM SKU match %)
+  ├── Oumi Judge Agent (recommendation evaluation / deterministic fallback)
+  └── Pricing Agent    (material + testing + total cost from pricing.csv)
+        ▲
+        │
+Kestra Workflows (localhost:8080)
+  └── Calls FastAPI endpoints, logs outputs, evaluates GO / NO-GO decisions
+```
 
 ---
 
-## 🏗️ Tech Stack
+## Tech Stack
 
-- Frontend: Next.js
-- Backend: FastAPI
-- AI Model: Groq LLM
-- Workflow Orchestration: Kestra
-- Code Review: CodeRabbit
-- Deployment: Vercel
-
----
-
+- **Frontend:** Next.js 16 (App Router, React 19, TypeScript, Tailwind CSS)
+- **Backend:** Python 3.11+, FastAPI, Uvicorn, Pydantic
+- **AI Integration:** Groq LLM (`llama-3.3-70b-versatile` via `groq` SDK; optional local parser fallback when `GROQ_API_KEY` is unset)
+- **Workflow Orchestration:** Kestra (Docker Compose)
+- **Code Review:** CodeRabbit
+- **Deployment:** Vercel (frontend)
 
 ---
 
-## ⚙️ Setup Instructions
+## Environment Variables
 
-### Backend
-```bash
+Copy `.env.example` to `.env` (or `backend/.env`) and `frontend/.env.example` to `frontend/.env.local`. Never commit real credentials.
+
+| Variable | Location | Required | Default | Description |
+| --- | --- | --- | --- | --- |
+| `GROQ_API_KEY` | Backend (`.env`) | Optional* | — | Groq API key for live LLM RFP summarization (`*`required for `backend/test_groq.py` and Kestra AI Agent flow; backend falls back to deterministic RFP text extraction when unset). |
+| `GROQ_MODEL` | Backend (`.env`) | No | `llama-3.3-70b-versatile` | Groq model override. |
+| `CORS_ORIGINS` | Backend (`.env`) | No | `http://localhost:3000,http://127.0.0.1:3000` | Comma-separated allowed frontend origins for CORS. |
+| `NEXT_PUBLIC_API_URL` | Frontend (`.env.local` / Vercel) | No | `http://127.0.0.1:8000` | Base URL of the FastAPI backend API. |
+
+---
+
+## Setup & Local Execution
+
+### 1. Backend (FastAPI)
+
+```powershell
 cd backend
 python -m venv venv
-venv\Scripts\activate
+.\venv\Scripts\activate      # macOS/Linux: source venv/bin/activate
 pip install -r requirements.txt
-uvicorn main:app --reload
-http://127.0.0.1:8000
+uvicorn main:app --host 127.0.0.1 --port 8000 --reload
+```
 
-Frontend
+Backend URLs:
+- API Root: `http://127.0.0.1:8000`
+- Health Check: `http://127.0.0.1:8000/health`
+- Interactive Docs (Swagger): `http://127.0.0.1:8000/docs`
+
+Available endpoints:
+- `GET /` — Service metadata & endpoint list
+- `GET /health` — Health status, Groq configuration & Oumi availability
+- `GET /rfps` — List all RFPs in `data/rfps/` sorted by earliest due date
+- `GET /sales/run[?rfp_file=rfp1.txt]` — Run Sales Agent
+- `GET /technical/run[?rfp_file=rfp1.txt]` — Run Technical Agent
+- `GET /pricing/run[?rfp_file=rfp1.txt]` — Run Technical + Pricing Agents
+- `GET /rfp/full-run[?rfp_file=rfp1.txt]` — Run full orchestrated workflow
+
+### 2. Frontend (Next.js)
+
+```powershell
 cd frontend
 npm install
 npm run dev
+```
 
+Frontend runs at: `http://localhost:3000`
 
-Frontend runs at:
+### 3. Kestra Workflow Orchestration (Optional)
 
-http://localhost:3000
+Requires Docker Desktop running locally:
 
-▶️ How to Use
+```powershell
+docker compose -f kestra/docker-compose.yml up -d
+```
 
-Add RFP text files in:
+Open Kestra UI at `http://localhost:8080`, then create/import flows from `kestra/flows/`:
+- `rfp_kestra_orchestration.yml` — Calls `/rfp/full-run`, logs key metrics, evaluates GO/NO-GO budget threshold
+- `rfp_summarize_and_decide.yml` — Calls `/rfp/full-run` and runs a Groq-backed AI Agent (requires `GROQ_API_KEY` secret in Kestra)
+- `sales_agent.yaml`, `technical_agent.yaml`, `pricing_agent.yaml`, `main_agent.yaml` — Individual agent flows
+- `hello_world.yaml` — Smoke test flow
 
-data/rfps/
+### 4. Running Tests
 
+```powershell
+cd backend
+.\venv\Scripts\pip install -r requirements-dev.txt
+.\venv\Scripts\pytest -v
+```
 
-Open frontend in browser
+To test live Groq connectivity (requires `GROQ_API_KEY`):
 
-Click Run Full RFP Workflow
+```powershell
+cd backend
+.\venv\Scripts\python test_groq.py
+```
 
-View:
+Frontend checks:
 
-Sales summary
+```powershell
+cd frontend
+npx tsc --noEmit
+npm run lint
+npm run build
+```
 
-Technical SKU matches
+---
 
-Pricing table and total cost
+## Sample / Dummy Data Notice
 
-🔄 Kestra Workflow
+The files in `data/rfps/*.txt`, `data/sku/sku.csv`, and `data/pricing/pricing.csv` are synthetic sample datasets created for demonstration. The API and UI explicitly flag these as sample/dummy data, and mark whether Sales summarization used Groq LLM or local parser fallback, and whether evaluation used Oumi or deterministic fallback.
 
-Kestra orchestrates the same agent flow using workflows:
+---
 
-Fetches backend results
+## Vercel Deployment Notes
 
-Applies AI summarization and decisions
-
-Provides execution logs
-
-Flows are located in:
-
-kestra/flows/
-
-🏆 Sponsor Usage
-
-Cline: Agent-based automation and development workflow
-
-Kestra: AI workflow orchestration and decisioning
-
-Oumi: LLM evaluation / judge agent (conceptual integration)
-
-Vercel: Frontend deployment
-
-CodeRabbit: PR reviews, documentation and code quality improvements
-
+- Import the repository in Vercel and set **Root Directory** to `frontend`.
+- Add environment variable `NEXT_PUBLIC_API_URL` pointing to your deployed FastAPI backend URL.
+- Update `CORS_ORIGINS` on the backend to include your Vercel domain (e.g. `https://your-app.vercel.app`).

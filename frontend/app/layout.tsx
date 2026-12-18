@@ -5,8 +5,8 @@ import type { ReactNode } from "react";
 const inter = Inter({ subsets: ["latin"] });
 
 export const metadata = {
-  title: "Hackathon RFP Frontend",
-  description: "RFP Automation System",
+  title: "Agentic AI RFP Automation Platform",
+  description: "Multi-agent RFP analysis, OEM SKU matching, evaluation, and pricing workflow",
 };
 
 export default function RootLayout({
@@ -16,7 +16,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body className={inter.className}>{children}</body>
     </html>
   );
 }

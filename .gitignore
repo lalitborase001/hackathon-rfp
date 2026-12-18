@@ -1,8 +1,36 @@
+# Environment files (keep .env.example tracked)
 .env
+.env.*
+!.env.example
+backend/.env
+backend/.env.*
+!backend/.env.example
+frontend/.env
+frontend/.env.*
+!frontend/.env.example
+
+# Python
 venv/
-node_modules/
-.dist/
+backend/venv/
+.venv/
 __pycache__/
 *.pyc
-.DS_Store
+.pytest_cache/
 
+# Node / Next.js
+node_modules/
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+.dist/
+
+# Vercel
+.vercel/
+frontend/.vercel/
+
+# Kestra local storage
+kestra/storage/
+
+# OS / Editor
+.DS_Store
+Thumbs.db

@@ -3,5 +3,5 @@ namespace: hackathon
 
 tasks:
   - id: test_message
-    type: io.kestra.core.tasks.log.Log
-    message: "Kestra is running for the Asian Paints Hackathon!"
+    type: io.kestra.plugin.core.log.Log
+    message: "Kestra is running for the Agentic AI RFP Automation Platform!"
